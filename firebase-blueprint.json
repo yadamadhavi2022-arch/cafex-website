@@ -1,0 +1,113 @@
+{
+  "project": "maison-larceau",
+  "version": "1.0.0",
+  "collections": {
+    "menuItems": {
+      "path": "/menuItems/{itemId}",
+      "description": "Publicly readable Parisian patisserie, espresso bar, roastery, and merch catalog.",
+      "fields": {
+        "name": "string",
+        "category": "espresso | patisserie | roastery | merch",
+        "description": "string",
+        "price": "number (> 0, <= 500)",
+        "inStock": "boolean",
+        "visualPreset": "string",
+        "tastingNotes": "string[]",
+        "supportsGrind": "boolean",
+        "updatedAt": "timestamp"
+      }
+    },
+    "cafeConfig": {
+      "path": "/cafeConfig/main",
+      "description": "Global salon ambience, open status, announcement banner, and wait time.",
+      "fields": {
+        "ambienceMode": "morning_sun | evening_candle",
+        "isOpen": "boolean",
+        "announcement": "string",
+        "waitMinutes": "number (0..120)",
+        "updatedAt": "timestamp"
+      }
+    },
+    "orders": {
+      "path": "/orders/{orderId}",
+      "description": "Customer beverage & patisserie orders with promo and loyalty breakdown.",
+      "fields": {
+        "userId": "string (auth.uid)",
+        "customerName": "string",
+        "customerEmail": "string",
+        "items": "list",
+        "fulfillment": "Pickup | Dine-In | Delivery",
+        "readyWindow": "string",
+        "baristaNotes": "string",
+        "promoCode": "string | null",
+        "loyaltyRedeemedPoints": "number",
+        "subtotal": "number",
+        "discount": "number",
+        "total": "number",
+        "status": "received | preparing | ready | completed",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "reservations": {
+      "path": "/reservations/{resId}",
+      "description": "Table bookings linked to 3D Salon zones.",
+      "fields": {
+        "userId": "string (auth.uid)",
+        "guestName": "string",
+        "guestEmail": "string",
+        "zone": "marble_window | velvet_banquette | terracotta_patio",
+        "date": "YYYY-MM-DD",
+        "timeSlot": "string",
+        "partySize": "number (1..8)",
+        "notes": "string",
+        "status": "confirmed | seated | completed | cancelled",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "slotOccupancy": {
+      "path": "/slotOccupancy/{slotKey}",
+      "description": "Non-PII occupancy counter keyed as {date}_{timeSlot}_{zone}.",
+      "fields": {
+        "date": "string",
+        "timeSlot": "string",
+        "zone": "marble_window | velvet_banquette | terracotta_patio",
+        "bookedTables": "number (0..maxTables)",
+        "maxTables": "number (1..12)",
+        "lastReservationId": "string",
+        "updatedAt": "timestamp"
+      }
+    },
+    "loyaltyProfiles": {
+      "path": "/loyaltyProfiles/{uid}",
+      "description": "Customer loyalty balance and tier.",
+      "fields": {
+        "points": "number (>= 0)",
+        "lifetimePoints": "number (>= 0)",
+        "tier": "Atelier | Doré | Grand Cru",
+        "updatedAt": "timestamp"
+      }
+    },
+    "promoCodes": {
+      "path": "/promoCodes/{code}",
+      "description": "Exact-key validated discount codes.",
+      "fields": {
+        "code": "string (UPPERCASE)",
+        "discountPercent": "number (1..60)",
+        "active": "boolean",
+        "label": "string",
+        "updatedAt": "timestamp"
+      }
+    },
+    "admins": {
+      "path": "/admins/{uid}",
+      "description": "Salon owners and head baristas authorized for operations console.",
+      "fields": {
+        "email": "string",
+        "role": "owner | barista",
+        "addedAt": "timestamp"
+      }
+    }
+  }
+}

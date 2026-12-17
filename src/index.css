@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-alabaster: #FAF8F5;
+  --color-slate-espresso: #171310;
+  --color-surface-dark: #221C18;
+  --color-espresso: #1C1714;
+  --color-stone-muted: #6C6259;
+  --color-stone-light: #A89E94;
+  --color-terracotta: #B85435;
+  --color-terracotta-hover: #9E4327;
+  --color-gold: #C59B48;
+
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: var(--color-alabaster);
+    color: var(--color-espresso);
+  }
+
+  html.dark {
+    background-color: var(--color-slate-espresso);
+    color: var(--color-alabaster);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+.hairline-border {
+  border-color: rgba(28, 23, 20, 0.1);
+}
+
+.dark .hairline-border {
+  border-color: rgba(250, 248, 245, 0.1);
+}
+
+.tabular-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

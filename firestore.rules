@@ -1,0 +1,259 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 96 && id.matches('^[A-Za-z0-9_\\-]+$');
+    }
+
+    function isValidZone(zone) {
+      return zone in ['marble_window', 'velvet_banquette', 'terracotta_patio'];
+    }
+
+    // --- Domain Schema Validators ---
+    function isValidMenuItem(data) {
+      return data.keys().hasOnly([
+          'name', 'category', 'description', 'price', 'inStock',
+          'visualPreset', 'tastingNotes', 'supportsGrind', 'updatedAt'
+        ])
+        && data.keys().hasAll(['name', 'category', 'description', 'price', 'inStock', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.category in ['espresso', 'patisserie', 'roastery', 'merch']
+        && data.description is string && data.description.size() <= 400
+        && data.price is number && data.price > 0 && data.price <= 500
+        && data.inStock is bool
+        && data.updatedAt == request.time
+        && (!('visualPreset' in data) || (data.visualPreset is string && data.visualPreset.size() <= 60))
+        && (!('tastingNotes' in data) || (data.tastingNotes is list && data.tastingNotes.size() <= 6))
+        && (!('supportsGrind' in data) || data.supportsGrind is bool);
+    }
+
+    function isValidCafeConfig(data) {
+      return data.keys().hasOnly([
+          'ambienceMode', 'isOpen', 'announcement', 'waitMinutes', 'updatedAt'
+        ])
+        && data.keys().hasAll(['ambienceMode', 'isOpen', 'announcement', 'waitMinutes', 'updatedAt'])
+        && data.ambienceMode in ['morning_sun', 'evening_candle']
+        && data.isOpen is bool
+        && data.announcement is string && data.announcement.size() <= 240
+        && data.waitMinutes is int && data.waitMinutes >= 0 && data.waitMinutes <= 120
+        && data.updatedAt == request.time;
+    }
+
+    function isValidOrderCreate(data) {
+      return data.keys().hasOnly([
+          'userId', 'customerName', 'customerEmail', 'items', 'fulfillment',
+          'readyWindow', 'baristaNotes', 'promoCode', 'loyaltyRedeemedPoints',
+          'subtotal', 'discount', 'total', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'customerName', 'items', 'fulfillment', 'readyWindow',
+          'subtotal', 'discount', 'total', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == request.auth.uid
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+        && (!('customerEmail' in data) || (data.customerEmail is string && data.customerEmail.size() <= 160))
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 30
+        && data.fulfillment in ['Pickup', 'Dine-In', 'Delivery']
+        && data.readyWindow is string && data.readyWindow.size() >= 2 && data.readyWindow.size() <= 60
+        && (!('baristaNotes' in data) || (data.baristaNotes is string && data.baristaNotes.size() <= 280))
+        && (!('promoCode' in data) || data.promoCode == null || (data.promoCode is string && data.promoCode.size() <= 32))
+        && (!('loyaltyRedeemedPoints' in data) || (data.loyaltyRedeemedPoints is int && data.loyaltyRedeemedPoints >= 0 && data.loyaltyRedeemedPoints <= 5000))
+        && data.subtotal is number && data.subtotal > 0 && data.subtotal <= 5000
+        && data.discount is number && data.discount >= 0 && data.discount <= data.subtotal
+        && data.total is number && data.total >= 0 && data.total <= data.subtotal
+        && data.status == 'received'
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidOrderAdminUpdate(data, existing) {
+      return data.keys().hasOnly([
+          'userId', 'customerName', 'customerEmail', 'items', 'fulfillment',
+          'readyWindow', 'baristaNotes', 'promoCode', 'loyaltyRedeemedPoints',
+          'subtotal', 'discount', 'total', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == existing.userId
+        && data.subtotal == existing.subtotal
+        && data.discount == existing.discount
+        && data.total == existing.total
+        && data.createdAt == existing.createdAt
+        && data.status in ['received', 'preparing', 'ready', 'completed']
+        && data.updatedAt == request.time;
+    }
+
+    function isValidReservationCreate(data) {
+      return data.keys().hasOnly([
+          'userId', 'guestName', 'guestEmail', 'zone', 'date',
+          'timeSlot', 'partySize', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'guestName', 'zone', 'date', 'timeSlot',
+          'partySize', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == request.auth.uid
+        && data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 100
+        && (!('guestEmail' in data) || (data.guestEmail is string && data.guestEmail.size() <= 160))
+        && isValidZone(data.zone)
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.timeSlot is string && data.timeSlot.size() >= 4 && data.timeSlot.size() <= 20
+        && data.partySize is int && data.partySize >= 1 && data.partySize <= 8
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 280))
+        && data.status == 'confirmed'
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidReservationUpdate(data, existing) {
+      return data.keys().hasOnly([
+          'userId', 'guestName', 'guestEmail', 'zone', 'date',
+          'timeSlot', 'partySize', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == existing.userId
+        && data.zone == existing.zone
+        && data.date == existing.date
+        && data.timeSlot == existing.timeSlot
+        && data.createdAt == existing.createdAt
+        && data.updatedAt == request.time
+        && (
+          isAdmin() && data.status in ['confirmed', 'seated', 'completed', 'cancelled']
+          || (isOwner(existing.userId) && data.status == 'cancelled' && existing.status == 'confirmed')
+        );
+    }
+
+    function isValidSlotOccupancy(data) {
+      return data.keys().hasOnly([
+          'date', 'timeSlot', 'zone', 'bookedTables', 'maxTables', 'lastReservationId', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'date', 'timeSlot', 'zone', 'bookedTables', 'maxTables', 'lastReservationId', 'updatedAt'
+        ])
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.timeSlot is string && data.timeSlot.size() >= 4 && data.timeSlot.size() <= 20
+        && isValidZone(data.zone)
+        && data.maxTables is int && data.maxTables >= 1 && data.maxTables <= 12
+        && data.bookedTables is int && data.bookedTables >= 0 && data.bookedTables <= data.maxTables
+        && isValidId(data.lastReservationId)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidLoyaltyProfile(data) {
+      return data.keys().hasOnly(['points', 'lifetimePoints', 'tier', 'updatedAt'])
+        && data.keys().hasAll(['points', 'lifetimePoints', 'tier', 'updatedAt'])
+        && data.points is int && data.points >= 0 && data.points <= 100000
+        && data.lifetimePoints is int && data.lifetimePoints >= data.points && data.lifetimePoints <= 1000000
+        && data.tier in ['Atelier', 'Doré', 'Grand Cru']
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPromoCode(data, code) {
+      return data.keys().hasOnly(['code', 'discountPercent', 'active', 'label', 'updatedAt'])
+        && data.keys().hasAll(['code', 'discountPercent', 'active', 'label', 'updatedAt'])
+        && data.code == code
+        && data.code.matches('^[A-Z0-9_\\-]{3,24}$')
+        && data.discountPercent is int && data.discountPercent >= 1 && data.discountPercent <= 60
+        && data.active is bool
+        && data.label is string && data.label.size() >= 2 && data.label.size() <= 80
+        && data.updatedAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // Menu & Retail Catalog
+    match /menuItems/{itemId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidId(itemId) && isValidMenuItem(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Global Cafe Ambience & Status
+    match /cafeConfig/{docId} {
+      allow get, list: if docId == 'main';
+      allow create, update: if docId == 'main' && isAdmin() && isValidCafeConfig(request.resource.data);
+    }
+
+    // Orders (Owner or Admin)
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(orderId) && isValidOrderCreate(request.resource.data);
+      allow update: if isAdmin() && isValidOrderAdminUpdate(request.resource.data, resource.data);
+      allow delete: if false;
+    }
+
+    // Reservations (Owner or Admin)
+    match /reservations/{resId} {
+      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(resId) && isValidReservationCreate(request.resource.data);
+      allow update: if isSignedIn() && isValidReservationUpdate(request.resource.data, resource.data);
+      allow delete: if false;
+    }
+
+    // Non-PII Slot Occupancy (Atomic batch coupled to reservations)
+    match /slotOccupancy/{slotKey} {
+      allow get, list: if true;
+      allow create: if isSignedIn()
+        && isValidId(slotKey)
+        && isValidSlotOccupancy(request.resource.data)
+        && request.resource.data.bookedTables == 1
+        && existsAfter(/databases/$(database)/documents/reservations/$(request.resource.data.lastReservationId));
+      allow update: if isSignedIn()
+        && isValidSlotOccupancy(request.resource.data)
+        && (
+          (
+            request.resource.data.bookedTables == resource.data.bookedTables + 1
+            && existsAfter(/databases/$(database)/documents/reservations/$(request.resource.data.lastReservationId))
+          )
+          || (
+            request.resource.data.bookedTables == resource.data.bookedTables - 1
+            && getAfter(/databases/$(database)/documents/reservations/$(request.resource.data.lastReservationId)).data.status == 'cancelled'
+          )
+          || isAdmin()
+        );
+      allow delete: if false;
+    }
+
+    // Loyalty Profiles
+    match /loyaltyProfiles/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if (isOwner(uid) || isAdmin()) && isValidLoyaltyProfile(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Promo Codes (Exact-key get only — no collection listing)
+    match /promoCodes/{code} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidPromoCode(request.resource.data, code);
+      allow delete: if isAdmin();
+    }
+
+    // Admins RBAC
+    match /admins/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "maison-larceau",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint:rules": "eslint firestore.rules"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.0.9",
+    "firebase": "^11.4.0",
+    "lucide-react": "^0.479.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tailwindcss": "^4.0.9",
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.174.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "eslint": "^9.21.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0"
+  }
+}
